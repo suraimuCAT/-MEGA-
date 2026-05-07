@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>MEGAチャット 1.0@</title>
+    <title>MEGAチャット 1.8@</title>
     <style>
         body { background-color: #ffd93d; color: #000; font-family: sans-serif; margin: 0; padding-top: 60px; }
         .hidden { display: none; }
@@ -22,7 +22,7 @@
         .description { font-size: 20px; font-weight: bold; line-height: 1.6; margin-top: 20px; }
         .start-btn { background: #000; color: #fff; padding: 15px 40px; border-radius: 5px; font-size: 20px; cursor: pointer; border: none; margin-top: 20px; }
 
-        /* チャット */
+        /* チャット表示 */
         .card { background: #fff; padding: 15px; margin-bottom: 10px; border-radius: 8px; border: 2px solid #000; position: relative; cursor: pointer; }
         .del-btn { position: absolute; top: 10px; right: 10px; background: #ff4757; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 10px; padding: 4px 8px; }
         .msg { background: #fff; padding: 12px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #000; display: flex; gap: 10px; position: relative; }
@@ -34,9 +34,8 @@
         /* 送信フォーム */
         .footer-input { background: #ffd93d; padding: 15px; position: fixed; bottom: 0; left: 0; right: 0; border-top: 2px solid #000; text-align: center; z-index: 2000; }
         #comment-text { width: 95%; max-width: 700px; padding: 10px; border: 2px solid #000; border-radius: 5px; font-size: 16px; margin-bottom: 8px; box-sizing: border-box; }
-        .form-controls { display: flex; justify-content: center; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .form-controls { display: flex; justify-content: center; align-items: center; gap: 15px; }
         .submit-btn { background: #ff6b35; color: white; border: none; padding: 10px 25px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 18px; box-shadow: 0 3px 0 #d35400; }
-        .submit-btn:disabled { background: #ccc; box-shadow: none; cursor: default; }
     </style>
 </head>
 <body>
@@ -49,7 +48,11 @@
 <div class="container">
     <div id="home-view">
         <div class="mega-logo-area"><div class="diamond"></div><div class="logo-text-box"><div class="mega-title">MEGA<br>チャット</div><div style="font-size: 14px;">1.0@</div></div></div>
-        <div class="description">このサイトは誰でも話せるようにAIが作成したチャットサイトです。<br>暴言や不快になる発言はお控えください。<br>いろんなことを話してみてね！<br>アカウントなしでも発言できるよ！</div>
+        <div class="description">
+            このサイトは誰でも話せるようにAIが作成したチャットサイトです。<br>
+            暴言や不快になる発言はお控えください。<br>
+            アカウント作成で、自分だけの投稿管理ができるよ！
+        </div>
         <button class="start-btn" onclick="showBoard()">チャットに入る</button>
     </div>
 
@@ -67,11 +70,10 @@
         <button onclick="showBoard()" style="border:1px solid #000; background:#fff; padding:5px 10px; cursor:pointer;">← 戻る</button>
         <h2 id="current-topic-title" style="background:#000; color:#fff; padding:8px 15px; display:inline-block; font-size:16px;"></h2>
         <div id="comment-container" style="padding-bottom: 180px; margin-top:20px;"></div>
-        
         <div class="footer-input">
             <textarea id="comment-text" rows="2" placeholder="メッセージを入力..."></textarea>
             <div class="form-controls">
-                <input type="file" id="image-input" accept="image/*" style="background: #fff; padding: 3px; border: 1px solid #000;">
+                <input type="file" id="image-input" accept="image/*">
                 <button class="submit-btn" id="send-button" onclick="postComment()">送信</button>
             </div>
         </div>
@@ -80,21 +82,27 @@
 
 <script>
     const emojis = ["🐱", "🐶", "🦊", "🐼", "🦁", "🐰", "🐨"];
-    let appData = { user: { name: "ゲスト", icon: "", emoji: "🐱" }, topics: [] };
+    
+    // ユーザーを識別するためのユニークなIDを作成（更新しても変わらない）
+    let appData = { 
+        user: { id: "u_" + Date.now(), name: "ゲスト", icon: "", emoji: "🐱" }, 
+        topics: [] 
+    };
     let currentTopicIdx = null;
 
     window.onload = function() {
-        const saved = localStorage.getItem('megaChatV17');
-        if (saved) appData = JSON.parse(saved);
+        const saved = localStorage.getItem('megaChatV18');
+        if (saved) {
+            appData = JSON.parse(saved);
+        } else {
+            appData.user.emoji = emojis[Math.floor(Math.random() * emojis.length)];
+            save();
+        }
         updateAuthUI();
     };
 
     function save() {
-        try {
-            localStorage.setItem('megaChatV17', JSON.stringify(appData));
-        } catch (e) {
-            alert("保存容量がいっぱいです！不要なトークを削除してください。");
-        }
+        localStorage.setItem('megaChatV18', JSON.stringify(appData));
     }
 
     function updateAuthUI() {
@@ -103,64 +111,28 @@
         area.innerHTML = `<div class="user-icon-nav">${iconHtml}</div><span style="font-size:12px; margin: 0 5px;">${appData.user.name}</span><button class="auth-btn" style="font-size:10px; padding:4px;" onclick="openProfile()">設定</button>`;
     }
 
-    // 画像をリサイズする関数（重要：容量節約のため）
     function resizeImage(file, callback) {
         const reader = new FileReader();
         reader.onload = (e) => {
             const img = new Image();
             img.onload = () => {
                 const canvas = document.createElement('canvas');
-                let width = img.width;
-                let height = img.height;
-                const max = 500; // 最大幅を500pxに制限
-                if (width > max) { height *= max / width; width = max; }
-                canvas.width = width; canvas.height = height;
-                canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                callback(canvas.toDataURL('image/jpeg', 0.7)); // 画質を少し落として保存
+                let w = img.width, h = img.height, max = 400;
+                if (w > max) { h *= max / w; w = max; }
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                callback(canvas.toDataURL('image/jpeg', 0.6));
             };
             img.src = e.target.result;
         };
         reader.readAsDataURL(file);
     }
 
-    function postComment() {
-        const textEl = document.getElementById('comment-text');
-        const fileEl = document.getElementById('image-input');
-        const btn = document.getElementById('send-button');
-        const text = textEl.value.trim();
-        const files = fileEl.files;
-        const date = new Date().toLocaleString('ja-JP').slice(5, -3);
-
-        if (!text && files.length === 0) return;
-
-        btn.disabled = true;
-        btn.innerText = "送信中...";
-
-        const commitMessage = (imgData = null) => {
-            appData.topics[currentTopicIdx].comments.push({ 
-                userName: appData.user.name, userIcon: appData.user.icon, userEmoji: appData.user.emoji, 
-                body: text, img: imgData, date: date 
-            });
-            save(); renderComments();
-            textEl.value = ""; fileEl.value = "";
-            btn.disabled = false; btn.innerText = "送信";
-        };
-
-        if (files.length > 0) {
-            resizeImage(files[0], commitMessage);
-        } else {
-            commitMessage();
-        }
-    }
-
-    // --- その他基本機能 ---
     function openProfile() {
-        const oldName = appData.user.name;
-        const newName = prompt("新しい名前", oldName);
+        const newName = prompt("新しい名前", appData.user.name);
         if (!newName) return;
-        appData.topics.forEach(t => { if (t.creator === oldName) t.creator = newName; t.comments.forEach(c => { if (c.userName === oldName) c.userName = newName; }); });
         appData.user.name = newName;
-        if (confirm("アイコンを写真にする？")) {
+        if (confirm("写真をアイコンにする？")) {
             const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
             input.onchange = e => resizeImage(e.target.files[0], (data) => { appData.user.icon = data; appData.user.emoji = ""; save(); updateAuthUI(); });
             input.click();
@@ -171,12 +143,76 @@
 
     function showHome() { document.querySelectorAll('.container > div').forEach(el => el.classList.add('hidden')); document.getElementById('home-view').classList.remove('hidden'); }
     function showBoard() { document.querySelectorAll('.container > div').forEach(el => el.classList.add('hidden')); document.getElementById('board-view').classList.remove('hidden'); renderTopics(); }
-    function createTopic() { const t = document.getElementById('new-topic-title').value; if (!t) return; appData.topics.push({ title: t, creator: appData.user.name, comments: [] }); save(); renderTopics(); document.getElementById('new-topic-title').value = ""; }
-    function renderTopics() { const list = document.getElementById('topic-list'); list.innerHTML = ""; appData.topics.forEach((t, i) => { const card = document.createElement('div'); card.className = 'card'; card.innerHTML = `<strong>${t.title}</strong><div style="font-size:11px;color:#666;">作成者: ${t.creator}</div><button class="del-btn" onclick="deleteTopic(event, ${i})">🗑️</button>`; card.onclick = () => openTopic(i); list.appendChild(card); }); }
-    function deleteTopic(e, idx) { e.stopPropagation(); if(confirm("削除？")) { appData.topics.splice(idx, 1); save(); renderTopics(); } }
+    
+    function createTopic() {
+        const t = document.getElementById('new-topic-title').value;
+        if (!t) return;
+        appData.topics.push({ 
+            title: t, 
+            creatorName: appData.user.name, 
+            creatorId: appData.user.id, // 作成者のIDを記録
+            comments: [] 
+        });
+        save(); renderTopics(); document.getElementById('new-topic-title').value = "";
+    }
+
+    function renderTopics() {
+        const list = document.getElementById('topic-list');
+        list.innerHTML = "";
+        appData.topics.forEach((t, i) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            // 自分のIDと作成者IDが一致する場合のみ削除ボタンを表示
+            const delHtml = (t.creatorId === appData.user.id) ? `<button class="del-btn" onclick="deleteTopic(event, ${i})">🗑️</button>` : "";
+            card.innerHTML = `<strong>${t.title}</strong><div style="font-size:11px;color:#666;">作成者: ${t.creatorName}</div>${delHtml}`;
+            card.onclick = () => openTopic(i);
+            list.appendChild(card);
+        });
+    }
+
+    function deleteTopic(e, idx) { e.stopPropagation(); if(confirm("トークを削除しますか？")) { appData.topics.splice(idx, 1); save(); renderTopics(); } }
+
     function openTopic(idx) { currentTopicIdx = idx; document.querySelectorAll('.container > div').forEach(el => el.classList.add('hidden')); document.getElementById('topic-view').classList.remove('hidden'); document.getElementById('current-topic-title').innerText = appData.topics[idx].title; renderComments(); }
-    function renderComments() { const container = document.getElementById('comment-container'); container.innerHTML = ""; appData.topics[currentTopicIdx].comments.forEach((c, i) => { const div = document.createElement('div'); div.className = 'msg'; const icon = c.userIcon ? `<img src="${c.userIcon}">` : c.userEmoji; const img = c.img ? `<img src="${c.img}" style="max-width:100%; margin-top:5px; border-radius:5px; display:block;">` : ""; div.innerHTML = `<div class="msg-icon">${icon}</div><div class="msg-content"><div class="msg-user">${c.userName} <span style="font-weight:normal;color:#888;font-size:10px;">${c.date}</span></div><div style="font-size:14px;margin-top:3px;">${c.body}${img}</div></div><button class="del-btn" onclick="deleteComment(${i})">🗑️</button>`; container.appendChild(div); }); window.scrollTo(0, document.body.scrollHeight); }
+
+    function renderComments() {
+        const container = document.getElementById('comment-container');
+        container.innerHTML = "";
+        appData.topics[currentTopicIdx].comments.forEach((c, i) => {
+            const div = document.createElement('div');
+            div.className = 'msg';
+            const icon = c.userIcon ? `<img src="${c.userIcon}">` : c.userEmoji;
+            const img = c.img ? `<img src="${c.img}" style="max-width:100%; margin-top:5px; border-radius:5px; display:block;">` : "";
+            // 自分のIDとコメント主のIDが一致する場合のみ削除ボタンを表示
+            const delHtml = (c.userId === appData.user.id) ? `<button class="del-btn" onclick="deleteComment(${i})">🗑️</button>` : "";
+            div.innerHTML = `<div class="msg-icon">${icon}</div><div class="msg-content"><div class="msg-user">${c.userName} <span style="font-weight:normal;color:#888;font-size:10px;">${c.date}</span></div><div style="font-size:14px;margin-top:3px;">${c.body}${img}</div></div>${delHtml}`;
+            container.appendChild(div);
+        });
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
     function deleteComment(idx) { if(confirm("消す？")) { appData.topics[currentTopicIdx].comments.splice(idx, 1); save(); renderComments(); } }
+
+    function postComment() {
+        const textEl = document.getElementById('comment-text');
+        const fileEl = document.getElementById('image-input');
+        const text = textEl.value.trim();
+        const files = fileEl.files;
+        if (!text && files.length === 0) return;
+
+        const commit = (imgData = null) => {
+            appData.topics[currentTopicIdx].comments.push({ 
+                userId: appData.user.id, // 投稿者のIDを記録
+                userName: appData.user.name, 
+                userIcon: appData.user.icon, 
+                userEmoji: appData.user.emoji, 
+                body: text, img: imgData, 
+                date: new Date().toLocaleString('ja-JP').slice(5, -3) 
+            });
+            save(); renderComments(); textEl.value = ""; fileEl.value = "";
+        };
+
+        if (files.length > 0) resizeImage(files[0], commit); else commit();
+    }
 </script>
 </body>
 </html>
